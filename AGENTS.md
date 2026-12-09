@@ -6,7 +6,7 @@ Read this file and `.github/copilot-instructions.md` before making project chang
 
 FundiFi is a prototype P2P micro-lending platform combining an off-chain Python risk-scoring API, an EVM smart-contract escrow system, and a React web application. Borrowers submit applications, the backend returns an AI risk assessment, approved loans can be listed and funded on-chain, and loan status and repayments are presented in the frontend.
 
-The repository is currently at the initial setup stage. It contains a Hardhat 3 project configuration, a Vite React frontend, and Python dependencies; it does not yet contain the lending API, trained models, Solidity contracts, or end-to-end integration. Do not describe those features as implemented until they exist and have been tested.
+The repository now contains a working local prototype: a FastAPI advisory risk endpoint with synthetic model artifacts, a Hardhat escrow contract, and a React/Ethers wallet UI with local demo and browser end-to-end flows. Several planned product areas remain intentionally unavailable, and the local synthetic model/oracle flow is not production-ready. Describe capabilities and limitations precisely; do not imply real-world model validation, trusted risk attestation, compliance, or deployment readiness.
 
 ## Stack and Local Environment
 
