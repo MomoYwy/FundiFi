@@ -74,10 +74,12 @@ async function readLoanRow(escrow: Contract, id: bigint): Promise<Loan> {
   }
 }
 
-export async function latestLoans(signer: JsonRpcSigner): Promise<Loan[]> {
+export async function latestLoans(signer: JsonRpcSigner, beforeId?: bigint): Promise<Loan[]> {
+  if (beforeId !== undefined && beforeId < 1n) throw new Error('Loan cursor must be positive.')
   const escrow = contract(signer)
   const count: bigint = await escrow.loanCount()
-  const ids = Array.from({ length: Number(count < 30n ? count : 30n) }, (_, index) => count - BigInt(index))
+  const end = beforeId === undefined || beforeId > count ? count : beforeId - 1n
+  const ids = Array.from({ length: Number(end < 30n ? end : 30n) }, (_, index) => end - BigInt(index))
   return Promise.all(ids.map(id => readLoanRow(escrow, id)))
 }
 

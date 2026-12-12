@@ -86,10 +86,11 @@ export function LoanApplication({ onChanged }: { onChanged: () => void }) {
           <div><label htmlFor="frequency">Borrow frequency</label><input id="frequency" type="number" min="0" max="1000" step="1" required value={frequency} onChange={event => setFrequency(event.target.value)} /><p className="hint">Loans in the last 90 days.</p></div>
           <div><label htmlFor="velocity">Repayment velocity</label><input id="velocity" type="number" min="0" max="1" step="any" required value={velocity} onChange={event => setVelocity(event.target.value)} /><p className="hint">Share repaid on time or early, 0 to 1.</p></div>
         </div>
-        <p className="notice">History is self-reported and unverified. The model uses synthetic training data and is not a loan approval or identity check.</p>
+        <p className="notice">The model considers requested amount, self-reported borrowing frequency and repayment velocity. History is unverified and training data is synthetic; an anomaly is not proof of fraud. The result is not a loan approval, identity check or guarantee of repayment.</p>
         <button className="primary" type="submit" disabled={!account}>{loading ? 'Assessing risk…' : 'Get risk assessment'} <span aria-hidden="true">→</span></button>
       </fieldset>
     </form>
+    {loading && <div className="loading-state assessment-loading" role="status"><span className="spinner" aria-hidden="true" /><div><strong>Assessing risk…</strong><p className="hint">Checking the contract quote and requesting an advisory assessment.</p></div></div>}
     {assessment.status === 'error' && <p className="error" role="alert">{assessment.message}</p>}
     {assessmentMatchesWallet && assessment.status === 'success' && <div className="result" aria-live="polite">
       <h2>Risk overview</h2><p className="score">{assessment.result.risk_score.toFixed(4)}</p>

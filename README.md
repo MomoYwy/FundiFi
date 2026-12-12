@@ -27,6 +27,22 @@ If MetaMask reports **RPC endpoint returned too many errors**, the wallet's RPC 
 
 The API uses synthetic models and seeded scores are illustrative, not loan approvals. See the [frontend guide](frontend/README.md) for details and manual setup.
 
+### Browser walkthrough and report evidence
+
+1. Run `npm run demo` and wait for `Demo ready`; copy the printed escrow address. In a separate MetaMask **test wallet**, configure the local RPC above and import Hardhat test accounts 1 (borrower) and 4 (lender) from the node's displayed development keys. Never use these publicly known keys with real assets.
+2. Open `http://localhost:5173`, connect account 1, select **Apply for Loan**, and enter tier 1, RM 1,000, 1,000 basis points, 180 days, borrow frequency 1, and repayment velocity 0.9. Select **Get risk assessment** and capture the advisory result. Model output may vary with installed artifacts; only continue if the UI offers a request.
+3. Select **Request loan on-chain**, confirm in MetaMask, and record the new loan ID from Marketplace. Capture the pending oracle state. In a second terminal at the repository root, substitute the printed contract address, loan ID, and displayed score:
+
+   ```powershell
+   node scripts\attest-local-risk.js REPLACE_WITH_ESCROW_ADDRESS REPLACE_WITH_LOAN_ID REPLACE_WITH_SCORE
+   ```
+
+4. Refresh the loan, capture the attested score, switch to account 4 and fund the full amount. Capture the active loan, switch back to account 1, repay the full displayed amount, and capture the repaid state and **Load recent events**. Wait for confirmations if the most recent event is not yet shown.
+5. To document the anomaly demonstration, enter tier 2, RM 15,000, frequency 20, and repayment velocity 0.05, with valid rate and duration; capture the advisory result without assuming a particular result from different artifacts. The model is synthetic and its anomaly signal is not proof of fraud.
+6. Save screenshots using the browser or operating system; avoid private keys and applicant data. Press Ctrl+C in the demo terminal when finished. Local chain state is discarded. For automated simulated-wallet evidence see the [frontend guide](frontend/README.md); real MetaMask prompts require this manual walkthrough.
+
+The current prototype deliberately excludes production authentication and databases, fractional funding, installments, a decentralized oracle, validated fraud decisions and compliance claims. The contract permits funding after any valid oracle score; the helper does not implement approval policy. It is not ready for real funds.
+
 ## Start the UI
 
 These commands use PowerShell on Windows. Run them from the repository root.

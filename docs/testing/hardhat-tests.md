@@ -26,19 +26,16 @@ npx hardhat test mocha
 
 ## Coverage
 
-| Test                                                             | What it verifies                                                                                                                                           |
-| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Funds a requested loan and repays principal plus annual interest | Full happy path: request → risk assessment → fund → repay, including exact borrower/lender balance deltas and the computed repayment amount                |
-| Accepts the Tier 2 lower boundary at RM 3,001 equivalent         | The tier cap boundary is inclusive at the documented lower bound                                                                                           |
-| Rejects funding until the risk oracle submits an assessment      | `fundLoan` reverts with `RiskAssessmentPending` when called before `submitRiskAssessment` — this is a regression test for the self-reported-risk-score fix |
-| Blocks new loan requests while paused                            | `requestLoan` reverts with `EnforcedPause` after `PAUSER_ROLE` calls `pause()`                                                                             |
+The suite covers the full single-lender repayment path, inclusive tier limits and adjacent invalid amounts, interest, duration and score bounds, oracle and administrative roles, pending and duplicate assessments, borrower-only actions, exact payments, invalid transitions, pause/unpause, and default at the due date. It also exercises failed ETH transfers, callback reentrancy attempts and overpayments, and prints gas used for one local lifecycle. Local helper tests cover input validation and chain safety.
 
-## Not Yet Covered
+These are targeted tests, not a coverage percentage, audit, or proof of production readiness. Broader adversarial and gas testing remain important; gas usage varies with transaction and network conditions.
 
-The following are documented as gaps rather than silently assumed to work — add tests here before relying on this behavior in production:
+## API tests
 
-- `markDefaulted` (requires manipulating block timestamps past the loan duration).
-- Rejection paths for `InvalidLoanAmount` (out-of-tier principal), `InvalidInterestRate`, and `InvalidDuration` boundary values.
-- `BorrowerCannotFundOwnLoan` and `BorrowerOnly` unauthorized-caller paths.
-- `RiskAssessmentAlreadySubmitted` (double submission by the oracle).
-- `unpause()` restoring normal operation.
+From the repository root, using the existing Python environment and model artifacts:
+
+```powershell
+.\.venv\Scripts\python.exe -B -m unittest -v backend.test_api
+```
+
+The tests exercise the real models with an in-process ASGI request, invalid inputs, unavailable models and inference errors. They time five requests after startup and require each to be under two seconds. This is a local sample, not a network, concurrency, cold-start, p95, or deployment latency guarantee.
