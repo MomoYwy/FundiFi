@@ -40,6 +40,8 @@ vi.mock('./web3/escrow', () => ({
 
 beforeEach(() => {
   vi.clearAllMocks()
+  window.localStorage.clear()
+  delete document.documentElement.dataset.theme
   mocks.account = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
   mocks.chainId = 31337n
   mocks.getSigner.mockResolvedValue('signer')
@@ -50,7 +52,12 @@ beforeEach(() => {
   mocks.wait.mockResolvedValue({ status: 1, hash: '0x123' })
   mocks.request.mockResolvedValue({ hash: '0x123', wait: mocks.wait })
 })
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+  window.localStorage.clear()
+  delete document.documentElement.dataset.theme
+})
 
 function fillForm() {
   navigate('Apply for Loan')
@@ -64,6 +71,37 @@ function fillForm() {
 function navigate(name: string) {
   fireEvent.click(within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('button', { name }))
 }
+
+it('defaults to dark and retains the selected theme across navigation and remounts', () => {
+  const { unmount } = render(<App />)
+  expect(document.documentElement.dataset.theme).toBe('dark')
+  fireEvent.click(screen.getByRole('button', { name: 'Switch to light mode' }))
+  expect(document.documentElement.dataset.theme).toBe('light')
+  expect(window.localStorage.getItem('fundifi-theme')).toBe('light')
+  navigate('Marketplace')
+  expect(document.documentElement.dataset.theme).toBe('light')
+  fireEvent.click(screen.getByRole('button', { name: 'Activity & alerts' }))
+  expect(screen.getByRole('dialog', { name: 'Activity & alerts' })).toBeTruthy()
+  expect(document.documentElement.dataset.theme).toBe('light')
+  unmount()
+  render(<App />)
+  expect(document.documentElement.dataset.theme).toBe('light')
+  fireEvent.click(screen.getByRole('button', { name: 'Switch to dark mode' }))
+  expect(document.documentElement.dataset.theme).toBe('dark')
+  expect(window.localStorage.getItem('fundifi-theme')).toBe('dark')
+})
+
+it('allows changing the theme when browser storage is unavailable', () => {
+  const warning = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new DOMException('Storage blocked', 'SecurityError') })
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('Storage blocked', 'SecurityError') })
+  render(<App />)
+  expect(document.documentElement.dataset.theme).toBe('dark')
+  fireEvent.click(screen.getByRole('button', { name: 'Switch to light mode' }))
+  expect(document.documentElement.dataset.theme).toBe('light')
+  expect(warning).toHaveBeenCalledWith('Could not read the theme preference.', expect.any(DOMException))
+  expect(warning).toHaveBeenCalledWith('Could not save the theme preference.', expect.any(DOMException))
+})
 
 it('sends Escape only to the topmost dialog and keeps focus stable on rerender', () => {
   const closeFirst = vi.fn()
