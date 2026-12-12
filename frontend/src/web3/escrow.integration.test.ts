@@ -50,9 +50,15 @@ describe.skipIf(!process.env.FUNDIFI_RPC_TEST)('local escrow integration', () =>
       'LoanDefaulted', 'LoanFunded', 'LoanRequested', 'LoanRepaid', 'LoanFunded', 'LoanRequested',
     ])
     expect((await readLifecycleEvents(borrower, { loanId: 1n })).events.map(event => event.name)).toEqual(['LoanRepaid', 'LoanFunded', 'LoanRequested'])
+    for (let i = 0; i < 30; i++) {
+      await (await requestLoan(borrower, principal, 0, 1, 'tier1')).wait()
+    }
+    const newest = await latestLoans(borrower)
+    expect(newest.map(row => row.id)).toEqual(Array.from({ length: 30 }, (_, i) => 32n - BigInt(i)))
+    expect((await latestLoans(borrower, newest[newest.length - 1].id)).map(row => row.id)).toEqual([2n, 1n])
     const uneven = await factory.deploy(parseEther('3000'))
     await uneven.waitForDeployment()
     vi.stubEnv('VITE_ESCROW_ADDRESS', await uneven.getAddress())
     await expect(quotePrincipal(borrower, '1000', 'tier1')).rejects.toThrow('cannot be represented exactly')
-  }, 30000)
+  }, 60000)
 })

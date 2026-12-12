@@ -13,8 +13,11 @@ export function TransactionStatus({ state }: { state: TransactionState }) {
   return <>
     {!open && <button className="secondary action" onClick={() => setDismissed(null)}>View transaction status</button>}
     {open && <Dialog title="Transaction status" onClose={() => setDismissed(state)}>
-      <div className="notice" role={state.status === 'error' ? 'alert' : 'status'}>{text}
+      <div className={`transaction-message transaction-${state.status}`} role={state.status === 'error' ? 'alert' : 'status'}>
+        {(state.status === 'signature' || state.status === 'pending') && <span className="spinner" aria-hidden="true" />}
+        <div>{text}
         {hash && <p className="hash">{explorer ? <a href={`${explorer}/tx/${hash}`} target="_blank" rel="noreferrer">View transaction {hash}</a> : <>Transaction hash: {hash}</>}</p>}
+        </div>
       </div>
     </Dialog>}
   </>

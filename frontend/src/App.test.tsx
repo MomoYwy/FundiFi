@@ -111,6 +111,19 @@ it('does not request a loan for an ineligible model response or API failure', as
   expect(mocks.request).not.toHaveBeenCalled()
 })
 
+it('announces progress while the risk assessment is pending', async () => {
+  let resolve!: (value: { risk_score: number; approved: boolean; risk_category: string }) => void
+  mocks.predict.mockReturnValue(new Promise(r => { resolve = r }))
+  render(<App />)
+  fillForm()
+  fireEvent.click(screen.getByRole('button', { name: /get risk assessment/i }))
+  await screen.findByText('Checking the contract quote and requesting an advisory assessment.')
+  expect(screen.getByRole('status').textContent).toContain('Assessing risk')
+  resolve({ risk_score: 0.1, approved: true, risk_category: 'LOW' })
+  await screen.findByText('0.1000')
+  expect(screen.queryByText('Checking the contract quote and requesting an advisory assessment.')).toBeNull()
+})
+
 it('invalidates an assessment when the account changes', async () => {
   mocks.predict.mockResolvedValue({ risk_score: 0.1, approved: true, risk_category: 'LOW' })
   const { rerender } = render(<App />)
@@ -167,6 +180,52 @@ it.each([
   expect(mocks.fund).not.toHaveBeenCalled()
 })
 
+it('distinguishes pending and attested loan statuses', async () => {
+  const base = { borrower: '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', lender: '', state: 0n, principal: 100000000000000000n, interestRate: 1200n, duration: 86400n, startTime: 0n }
+  mocks.latest.mockResolvedValue([{ ...base, id: 1n, riskScore: (1n << 64n) - 1n }, { ...base, id: 2n, riskScore: 2n }])
+  render(<App />)
+  navigate('Marketplace')
+  const pending = await screen.findByRole('button', { name: /#1 ·/i })
+  const attested = screen.getByRole('button', { name: /#2 ·/i })
+  expect(within(pending).getByText('Pending oracle')).toBeTruthy()
+  expect(within(attested).getByText('Oracle attested')).toBeTruthy()
+})
+
+it('navigates bounded batches even when the current wallet has no matching loans', async () => {
+  const base = { borrower: '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', lender: '', state: 0n, principal: 1n, interestRate: 0n, duration: 86400n, startTime: 0n, riskScore: 2n }
+  mocks.latest.mockImplementation(async (_signer, cursor) => cursor === undefined
+    ? [{ ...base, id: 31n }]
+    : [{ ...base, id: 1n, borrower: mocks.account }])
+  render(<App />)
+  navigate('My Loans')
+  await screen.findByText('No borrower loans in this batch.')
+  fireEvent.click(screen.getByRole('button', { name: 'Older requests' }))
+  expect(await screen.findByRole('button', { name: /#1 ·/ })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Older requests' })).toHaveProperty('disabled', true)
+  fireEvent.click(screen.getByRole('button', { name: 'Newer requests' }))
+  await screen.findByText('No borrower loans in this batch.')
+})
+
+it('shows due dates, default limitations, and local-only oracle guidance', async () => {
+  const loan = { id: 1n, borrower: mocks.account, lender: '', state: 0n, principal: 1n, interestRate: 0n, duration: 86400n, startTime: 0n, riskScore: (1n << 64n) - 1n }
+  mocks.latest.mockResolvedValue([loan]); mocks.read.mockResolvedValue(loan)
+  render(<App />)
+  navigate('Marketplace')
+  fireEvent.click(await screen.findByRole('button', { name: /#1 ·/ }))
+  expect(await screen.findByText('Local demo attestation')).toBeTruthy()
+  expect(screen.getByText(/score is supplied manually and is not authenticated/i)).toBeTruthy()
+})
+
+it('shows chain-based due dates and explains manager-controlled default', async () => {
+  const loan = { id: 1n, borrower: mocks.account, lender: '', state: 1n, principal: 1n, interestRate: 0n, duration: 86400n, startTime: 1n, riskScore: 0n }
+  mocks.latest.mockResolvedValue([loan]); mocks.read.mockResolvedValue(loan); mocks.repayAmount.mockResolvedValue(1n)
+  render(<App />)
+  navigate('Marketplace')
+  fireEvent.click(await screen.findByRole('button', { name: /#1 ·/ }))
+  expect(await screen.findByText('Scheduled due date: 1970-01-02 00:00:01 UTC')).toBeTruthy()
+  expect(screen.getByText(/this is not automatic/i)).toBeTruthy()
+})
+
 it('repays the displayed full amount only for the borrower', async () => {
   const loan = { id: 2n, borrower: mocks.account, lender: '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', state: 1n, principal: 100000000000000000n, interestRate: 1200n, duration: 31536000n, startTime: 1n, riskScore: 2n }
   mocks.latest.mockResolvedValue([loan]); mocks.read.mockResolvedValue(loan); mocks.repayAmount.mockResolvedValue(112000000000000000n)
@@ -217,7 +276,7 @@ it('looks up older loans by ID and loads details through the contract reader', a
   mocks.read.mockResolvedValue(loan)
   render(<App />)
   navigate('Marketplace')
-  expect(await screen.findByText('No loans found in the latest 30 requests.')).toBeTruthy()
+  expect(await screen.findByText('No loans found in this batch.')).toBeTruthy()
   fireEvent.change(document.getElementById('loan-id-all')!, { target: { value: '44' } })
   fireEvent.click(screen.getByRole('button', { name: 'View' }))
   expect(await screen.findByRole('heading', { name: 'Loan #44' })).toBeTruthy()

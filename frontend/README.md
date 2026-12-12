@@ -1,10 +1,12 @@
 # FundiFi frontend
 
-The borrower form requests an off-chain advisory risk assessment and then permits a wallet-signed loan request. A connected wallet can browse the latest 30 on-chain loans or look up a loan ID, fund an attested request in full, or repay its own active loan in full. There are no pools or installments.
+The borrower form requests an off-chain advisory risk assessment and then permits a wallet-signed loan request. A connected wallet can browse on-chain loans in batches of up to 30 or look up a loan ID, fund an attested request in full, or repay its own active loan in full. There are no pools or installments.
 
-Borrower dashboard, marketplace, borrower-loan list, lender portfolio, and loan-detail views use the typed API and escrow read/transaction helpers. Wallet, transaction, activity, and contract-inspector panels are available. View modes are presentation only and do not grant roles. My Loans and My Portfolio filter only the latest 30 requests, not a complete account history; use loan ID lookup for older loans. Activity reads contract-wide confirmed lifecycle events on demand over a bounded range. The inspector can read loan count and current block from the connected network; it does not establish contract identity or audit status. AI Insights and Compliance show unavailable metrics, not live analytics or evidence of regulatory compliance. Support ticket forms and auto-invest settings are disabled; no data is submitted or saved. Compliance overrides, blacklisting, yield claims and auto-invest remain unavailable.
+Borrower dashboard, marketplace, borrower-loan list, lender portfolio, and loan-detail views use the typed API and escrow read/transaction helpers. Wallet, transaction, activity, and contract-inspector panels are available. View modes are presentation only and do not grant roles. Loan views navigate request IDs in batches of at most 30; My Loans and My Portfolio filter only the displayed batch, so browse older batches for more matches. Loan ID lookup remains available. Activity reads contract-wide confirmed lifecycle events on demand over a bounded range. The inspector can read loan count and current block from the connected network; it does not establish contract identity or audit status. AI Insights and Compliance show unavailable metrics, not live analytics or evidence of regulatory compliance. Support ticket forms and auto-invest settings are disabled; no data is submitted or saved. Compliance overrides, blacklisting, yield claims and auto-invest remain unavailable.
 
 Loan details can load lifecycle events on demand for the selected loan. The read covers at most the latest 2,000 blocks ending one block behind the observed chain head (at least two confirmations); it is not an index, complete history, automatic poller, or guarantee against reorganizations. RPC providers may limit log queries; failures are reported rather than shown as empty results.
+
+Funded loans show their scheduled UTC due date from the contract's start time and duration. Default is not automatic: an authorized manager must submit the action after the chain's due time. For a pending request on chain ID 31337, the detail view shows the local helper command; the helper independently verifies the node and role before sending anything. The manually supplied score is not authenticated or an approval.
 
 ## Local setup
 
@@ -83,26 +85,13 @@ These are disposable local test transactions, not a production oracle or a trust
    ```
 
    Check `http://localhost:8000/health` reports `models_loaded: true`, then open `http://localhost:5173`. The bundled model artifacts are synthetic; if they are missing, the root guide describes generating synthetic artifacts. Model/package compatibility errors require an appropriate matching environment. Do not replace them with experimental research models.
-6. Connect the borrower test account, submit a risk assessment and create a loan request. Record the loan ID and advisory score. The API does **not** attest it or approve the loan. To demonstrate the separate oracle action, replace only the address, loan ID, and score below with the local values and run this in another terminal. It sends a demo commitment containing no applicant history. This does not establish authenticity, a production policy, or a trustworthy link to the API response.
+6. Connect the borrower test account, submit a risk assessment and create a loan request. Record the loan ID and advisory score. The API does **not** attest it or approve the loan. In another terminal, pass the printed escrow address, loan ID and score to the local helper:
 
    ```powershell
-   @'
-   import { readFileSync } from 'node:fs'
-   import { Contract, JsonRpcProvider, keccak256, parseEther, toUtf8Bytes } from 'ethers'
-   const address = 'REPLACE_WITH_LOCAL_ESCROW_ADDRESS'
-   const loanId = 1n // Replace with the requested loan ID.
-   const score = '0.0013' // Replace with the advisory score, in the range 0 to 1.
-   const provider = new JsonRpcProvider('http://127.0.0.1:18545')
-   try {
-     const abi = JSON.parse(readFileSync('artifacts/contracts/P2PLendingEscrow.sol/P2PLendingEscrow.json', 'utf8')).abi
-     const oracle = new Contract(address, abi, await provider.getSigner(0))
-     const hash = keccak256(toUtf8Bytes(JSON.stringify({ kind: 'local-demo', loanId: loanId.toString(), score })))
-     const tx = await oracle.submitRiskAssessment(loanId, parseEther(score), hash)
-     await tx.wait()
-     console.log('Attestation transaction: ' + tx.hash)
-   } finally { provider.destroy() }
-   '@ | node --input-type=module
+   node scripts\attest-local-risk.js REPLACE_WITH_ESCROW_ADDRESS REPLACE_WITH_LOAN_ID REPLACE_WITH_SCORE
    ```
+
+   The helper only connects to `127.0.0.1:18545` and verifies an unforked Hardhat chain 31337 with default local accounts. It uses account 0 only if it holds the oracle role, and refuses non-pending loans. The random-salted demo commitment includes only the chain, contract, loan ID and supplied score, not applicant history. It is not a verifiable commitment to the API payload; the salt is not retained. The caller supplies the score manually, so this is not a decentralized or production oracle and does not prove authenticity or approval.
 
 7. Refresh the loan, switch to the lender test account and fund the full principal. Switch back to the borrower account and repay the full displayed amount. The wallet must hold enough local test currency for the transaction and gas. Inspect transaction statuses and optionally load the bounded lifecycle events. Stop the local terminals when finished.
 

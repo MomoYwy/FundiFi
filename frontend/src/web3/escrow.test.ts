@@ -73,6 +73,14 @@ describe('bounded loan reads', () => {
     await expect(readLoan(signer, 1n)).rejects.toThrow('loan lookup failed')
   })
 
+  it('reads older batches exclusively and rejects invalid cursors', async () => {
+    mocks.loanCount.mockResolvedValue(34n)
+    expect((await latestLoans(signer, 5n)).map(loan => loan.id)).toEqual([4n, 3n, 2n, 1n])
+    expect(await latestLoans(signer, 1n)).toEqual([])
+    expect((await latestLoans(signer, 100n))[0].id).toBe(34n)
+    await expect(latestLoans(signer, 0n)).rejects.toThrow('cursor')
+  })
+
   it('reads contract status and propagates either RPC read failure', async () => {
     mocks.loanCount.mockResolvedValue(4n)
     mocks.getBlockNumber.mockResolvedValue(123)
