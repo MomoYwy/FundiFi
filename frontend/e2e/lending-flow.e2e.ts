@@ -51,12 +51,22 @@ test.describe.serial('Local browser lending journey', () => {
     const dialog = page.getByRole('dialog', { name: 'Wallet connection' })
     await dialog.getByRole('button', { name: 'Connect MetaMask' }).click()
     await expect(dialog.getByText('Connected wallet')).toBeVisible()
+    await screenshot('00-wallet-connection')
     await dialog.getByRole('button', { name: 'Close Wallet connection' }).click()
+    await screenshot('01-dashboard')
   })
 
   test.afterAll(async () => { await page?.close() })
 
   test('marketplace renders seeded lifecycle states', async () => {
+    await navigate('My Loans')
+    await expect(page.getByRole('button', { name: /^#1 ·/ })).toBeVisible()
+    await screenshot('02-my-loans')
+    await switchAccount(page, 4)
+    await navigate('My Portfolio')
+    await expect(page.getByRole('button', { name: /^#6 ·/ })).toBeVisible()
+    await screenshot('03-my-portfolio')
+    await switchAccount(page, 1)
     await navigate('Marketplace')
     for (const [id, state] of [
       [1, 'Requested'], [2, 'Requested'], [3, 'Requested'], [4, 'Requested'], [5, 'Requested'],
@@ -64,11 +74,11 @@ test.describe.serial('Local browser lending journey', () => {
     ] as const) {
       await expect(page.getByRole('button', { name: new RegExp(`^#${id} ·.*${state}`) })).toBeVisible()
     }
-    await screenshot('01-marketplace')
+    await screenshot('04-marketplace')
     for (const id of [1n, 2n]) {
       await openLoan(id)
       await expect(page.getByText('Oracle assessment: Pending')).toBeVisible()
-      if (id === 1n) await screenshot('02-pending-oracle')
+      if (id === 1n) await screenshot('05-pending-oracle')
     }
     for (const id of [3n, 4n, 5n]) {
       await openLoan(id)
@@ -77,8 +87,31 @@ test.describe.serial('Local browser lending journey', () => {
     expect(browserErrors).toEqual([])
   })
 
+  test('utility and informational screens render honestly', async () => {
+    await page.getByRole('button', { name: 'Activity & alerts' }).click()
+    const activity = page.getByRole('dialog', { name: 'Activity & alerts' })
+    await activity.getByRole('button', { name: 'Load confirmed activity' }).click()
+    await expect(activity.getByText(/Bounded read: blocks/)).toBeVisible()
+    await screenshot('16-activity')
+    await page.keyboard.press('Escape')
+
+    await page.getByRole('button', { name: /Contract inspector/i }).click()
+    const inspector = page.getByRole('dialog', { name: 'Smart contract inspector' })
+    await inspector.getByRole('button', { name: 'Read contract state' }).click()
+    await expect(inspector.getByText(/Loan count: 9/)).toBeVisible()
+    await screenshot('17-contract-inspector')
+    await page.keyboard.press('Escape')
+
+    await navigate('Compliance')
+    await screenshot('18-compliance')
+    await navigate('Help & Disputes')
+    await screenshot('19-support')
+    expect(browserErrors).toEqual([])
+  })
+
   test('borrower assesses and requests a loan', async () => {
     await navigate('Apply for Loan')
+    await screenshot('06-loan-application')
     await page.getByLabel('Requested amount (RM)').fill('1000')
     await page.getByLabel('Annual interest (basis points)').fill('1000')
     await page.getByLabel('Duration (days)').fill('180')
@@ -93,7 +126,7 @@ test.describe.serial('Local browser lending journey', () => {
     score = result.risk_score.toString()
     await expect(page.getByText(result.risk_score.toFixed(4), { exact: true })).toBeVisible()
     await expect(page.getByText('Eligible according to model')).toBeVisible()
-    await screenshot('03-advisory')
+    await screenshot('07-advisory')
     await page.getByRole('button', { name: 'Request loan on-chain' }).click()
     await confirmTransaction()
     const provider = new JsonRpcProvider('http://127.0.0.1:18545', undefined, { cacheTimeout: -1 })
@@ -101,7 +134,7 @@ test.describe.serial('Local browser lending journey', () => {
     expect(loanId).toBe(10n)
     await openLoan(loanId)
     await expect(page.getByText('Oracle assessment: Pending')).toBeVisible()
-    await screenshot('04-requested')
+    await screenshot('08-requested')
   })
 
   test('manual local oracle attests the new request', async () => {
@@ -115,7 +148,7 @@ test.describe.serial('Local browser lending journey', () => {
     await openLoan(loanId)
     await expect(page.getByText(`Oracle assessment: Attested score ${parseFloat(score)} (not an approval)`)).toBeVisible()
     await expect(page.getByText('State: Requested')).toBeVisible()
-    await screenshot('05-attested')
+    await screenshot('09-attested')
   })
 
   test('lender funds the full principal', async () => {
@@ -124,7 +157,7 @@ test.describe.serial('Local browser lending journey', () => {
     await page.getByRole('button', { name: 'Fund full 0.1 native tokens' }).click()
     await confirmTransaction()
     await expect(page.getByText('State: Active')).toBeVisible()
-    await screenshot('06-funded')
+    await screenshot('10-funded')
   })
 
   test('borrower repays in full', async () => {
@@ -133,7 +166,7 @@ test.describe.serial('Local browser lending journey', () => {
     await page.getByRole('button', { name: /^Repay full .* native tokens$/ }).click()
     await confirmTransaction()
     await expect(page.getByText('State: Repaid')).toBeVisible()
-    await screenshot('07-repaid')
+    await screenshot('11-repaid')
   })
 
   test('wrong network blocks reads and unavailable features remain disabled', async () => {
@@ -144,11 +177,11 @@ test.describe.serial('Local browser lending journey', () => {
     await page.getByRole('button', { name: 'Get risk assessment' }).click()
     await expect(page.getByText('Switch your wallet to chain 31337.')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Request loan on-chain' })).toHaveCount(0)
-    await screenshot('08-wrong-network')
+    await screenshot('12-wrong-network')
     await switchChain(page, '0x7a69')
     await navigate('AI Insights')
     await expect(page.getByText('No verified metric is provided.')).toHaveCount(4)
-    await screenshot('09-unavailable-analytics')
+    await screenshot('13-ai-insights')
     await navigate('Compliance')
     await expect(page.getByRole('button', { name: 'Block & blacklist — unavailable' })).toBeDisabled()
     await navigate('Help & Disputes')
@@ -156,7 +189,10 @@ test.describe.serial('Local browser lending journey', () => {
     await navigate('My Portfolio')
     await page.getByRole('button', { name: 'About auto-invest (unavailable)' }).click()
     await expect(page.getByRole('button', { name: 'Save auto-invest rules — unavailable' })).toBeDisabled()
-    await screenshot('10-disabled-autoinvest')
+    await screenshot('14-disabled-autoinvest')
+    await page.keyboard.press('Escape')
+    await navigate('Help & Disputes')
+    await screenshot('15-support-disabled')
     expect(browserErrors).toEqual([])
   })
 })
