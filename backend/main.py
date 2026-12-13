@@ -15,6 +15,7 @@ MIN_AMOUNT = 500.0
 MAX_AMOUNT = 15000.0  # Tier 2 cap
 LOW_THRESHOLD = 0.33
 HIGH_THRESHOLD = 0.66
+REJECTION_THRESHOLD = 0.50
 
 models: dict = {}
 
@@ -88,6 +89,6 @@ def predict_risk(req: RiskRequest) -> RiskResponse:
 
     return RiskResponse(
         risk_score=round(score, 4),
-        approved=category != "HIGH" and not bust_out,
+        approved=score < REJECTION_THRESHOLD and not bust_out,
         risk_category=category,
     )
