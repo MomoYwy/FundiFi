@@ -2,27 +2,18 @@
 
 Location: [`frontend/`](../../frontend)
 
-## What exists today
+## What works
 
-The frontend is the default Vite React template (`npm create vite@latest -- --template react`) with Tailwind CSS 4 wired in via `@tailwindcss/vite`, plus `ethers` and `axios` installed as dependencies. It has not been customized for FundiFi yet:
+The React/Vite frontend connects an injected wallet, calls the FastAPI risk endpoint for an advisory assessment, and uses the escrow contract as the source of truth for loan state. The local demo and browser end-to-end journey cover loan requests, a manual local oracle attestation, single-lender full funding, full repayment, and transaction/event views. Wallet errors, unsupported network states, API failures, and contract read failures are surfaced in the UI.
 
-- `src/App.jsx`, `src/main.jsx`, `src/App.css`, `src/index.css` are the unmodified Vite starter files.
-- No MetaMask/wallet connection flow exists.
-- No calls to the `P2PLendingEscrow` contract or to a risk-scoring API exist.
-- No borrower or lender dashboards exist.
+The main screens are Dashboard, Apply for Loan, My Loans, Marketplace, My Portfolio, Loan Details, AI Insights, Compliance, and Help & Disputes. Wallet connection, activity, contract inspection, transaction status, and unavailable auto-invest information appear in dialogs or drawers. The interface is responsive and uses seeded local test data for the documented demo.
 
-## Stack
+## Important limitations
 
-- React 19 + Vite 8
-- Tailwind CSS 4 (via `@tailwindcss/vite`, CSS-first configuration — no `tailwind.config.js`)
-- Ethers.js 6 (installed, not yet used)
-- Axios (installed, not yet used)
+- Risk scores and seed records are synthetic and are not validated lending decisions. Application history is self-reported and unverified.
+- The API does not attest a result. A separate `RISK_ORACLE_ROLE` holder must attest a requested loan before funding; no trusted production oracle or approval policy is implemented.
+- Loan lists filter only the latest 30 requests. Older records can be fetched by loan ID. Activity reads are bounded and on demand, not a complete index or alert feed.
+- AI analytics, compliance controls, support submissions, yield claims, and auto-invest are unavailable. Their screens label this explicitly and do not simulate outcomes.
+- The prototype has no production deployment, real identity verification, regulatory-compliance evidence, or production-ready wallet/oracle operations.
 
-## What building the real UI will require
-
-Per `AGENTS.md`'s architecture boundaries, the frontend must not be trusted for financial state — all loan/funding/repayment truth comes from the contract. When this is implemented, it should:
-
-- Use Ethers.js 6 with the injected wallet provider (e.g., MetaMask) for user-authorized transactions only.
-- Handle missing wallet, rejected signature/transaction, and pending-transaction states explicitly.
-- Call the FastAPI risk-scoring service over structured JSON, not embed risk logic in the frontend.
-- Treat contract events (`LoanRequested`, `RiskAssessed`, `LoanFunded`, `LoanRepaid`, `LoanDefaulted`) as the source of truth for displaying loan status, not local/optimistic state.
+See the [frontend guide](../../frontend/README.md) for setup, local demo, testing, and detailed behavior.
