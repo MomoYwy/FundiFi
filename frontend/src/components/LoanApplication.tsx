@@ -95,7 +95,8 @@ export function LoanApplication({ onChanged }: { onChanged: () => void }) {
     {assessmentMatchesWallet && assessment.status === 'success' && <div className="result" aria-live="polite">
       <h2>Risk overview</h2><p className="score">{assessment.result.risk_score.toFixed(4)}</p>
       <p>Risk category: <strong>{assessment.result.risk_category}</strong></p>
-      <p>Model advisory: <strong>{assessment.result.approved ? 'Eligible according to model' : 'Not eligible according to model'}</strong></p>
+      <p>Policy decision: <strong>{assessment.result.approved ? 'Eligible according to local policy' : 'Not eligible according to local policy'}</strong></p>
+      {assessment.result.rejection_reasons.length > 0 && <p>Policy reasons: <strong>{assessment.result.rejection_reasons.join(', ')}</strong></p>}
       <p>Contract principal: <strong>{eth(assessment.principal)} native tokens</strong></p>
       <p className="hint">A request is not an approval. The API does not provide a risk hash; a separate trusted oracle must attest the request before funding. This UI cannot submit that attestation.</p>
       {assessment.result.approved && <button className="primary action" type="button" disabled={txBusy} onClick={() => void createLoan()}>Request loan on-chain</button>}

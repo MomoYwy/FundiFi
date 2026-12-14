@@ -1,4 +1,8 @@
 from contextlib import asynccontextmanager
+import hashlib
+import hmac
+import json
+import os
 from pathlib import Path
 from typing import Literal
 
@@ -16,6 +20,8 @@ MAX_AMOUNT = 15000.0  # Tier 2 cap
 LOW_THRESHOLD = 0.33
 HIGH_THRESHOLD = 0.66
 REJECTION_THRESHOLD = 0.50
+POLICY_VERSION = "fundifi-policy-v1"
+ORACLE_SECRET = os.getenv("FUNDIFI_ORACLE_SECRET", "local-development-only")
 
 models: dict = {}
 
@@ -52,6 +58,26 @@ class RiskResponse(BaseModel):
     risk_score: float
     approved: bool
     risk_category: Literal["LOW", "MEDIUM", "HIGH"]
+    policy_version: str
+    rejection_reasons: list[str]
+
+
+class AttestationRequest(BaseModel):
+    wallet_address: str = Field(pattern=r"^0x[a-fA-F0-9]{40}$")
+    escrow_address: str = Field(pattern=r"^0x[a-fA-F0-9]{40}$")
+    chain_id: int = Field(gt=0)
+    loan_id: int = Field(gt=0)
+    requested_amount: float = Field(ge=MIN_AMOUNT, le=MAX_AMOUNT)
+    risk_score: float = Field(ge=0.0, le=1.0)
+    approved: bool
+    risk_category: Literal["LOW", "MEDIUM", "HIGH"]
+
+
+class AttestationResponse(BaseModel):
+    payload: dict
+    commitment: str
+    signature: str
+    policy_version: str
 
 
 class HealthResponse(BaseModel):
@@ -92,8 +118,67 @@ def predict_risk(req: RiskRequest) -> RiskResponse:
     else:
         category = "HIGH"
 
+    rejection_reasons = []
+    if not (MIN_AMOUNT <= req.requested_amount <= MAX_AMOUNT):
+        rejection_reasons.append("AMOUNT_OUTSIDE_TIER_CAPS")
+    if req.requested_amount < 500 or req.requested_amount > 15000:
+        rejection_reasons.append("AMOUNT_OUTSIDE_TIER_CAPS")
+    if score >= REJECTION_THRESHOLD:
+        rejection_reasons.append("RISK_SCORE_AT_OR_ABOVE_REJECTION_THRESHOLD")
+    if bust_out:
+        rejection_reasons.append("BUST_OUT_ANOMALY")
+
     return RiskResponse(
         risk_score=round(score, 4),
-        approved=score < REJECTION_THRESHOLD and not bust_out,
+        approved=not rejection_reasons,
         risk_category=category,
+        policy_version=POLICY_VERSION,
+        rejection_reasons=rejection_reasons,
+    )
+
+
+def _risk_category(score: float) -> Literal["LOW", "MEDIUM", "HIGH"]:
+    if score < LOW_THRESHOLD:
+        return "LOW"
+    if score < HIGH_THRESHOLD:
+        return "MEDIUM"
+    return "HIGH"
+
+
+@app.post("/create-attestation", response_model=AttestationResponse)
+def create_attestation(req: AttestationRequest) -> AttestationResponse:
+    category = _risk_category(req.risk_score)
+    reasons = []
+    if req.requested_amount < 500 or req.requested_amount > 15000:
+        reasons.append("AMOUNT_OUTSIDE_TIER_CAPS")
+    if req.risk_score >= REJECTION_THRESHOLD:
+        reasons.append("RISK_SCORE_AT_OR_ABOVE_REJECTION_THRESHOLD")
+    if req.risk_category != category:
+        reasons.append("RISK_CATEGORY_MISMATCH")
+
+    approved = not reasons
+    if req.approved != approved:
+        reasons.append("APPROVED_FLAG_MISMATCH")
+        approved = False
+
+    payload = {
+        "kind": "fundifi-local-risk-attestation",
+        "policy_version": POLICY_VERSION,
+        "wallet_address": req.wallet_address.lower(),
+        "escrow_address": req.escrow_address.lower(),
+        "chain_id": req.chain_id,
+        "loan_id": req.loan_id,
+        "requested_amount": req.requested_amount,
+        "risk_score": req.risk_score,
+        "risk_category": req.risk_category,
+        "approved": approved,
+    }
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
+    commitment = "0x" + hashlib.sha3_256(canonical).hexdigest()
+    signature = hmac.new(ORACLE_SECRET.encode(), canonical, hashlib.sha256).hexdigest()
+    return AttestationResponse(
+        payload=payload,
+        commitment=commitment,
+        signature=signature,
+        policy_version=POLICY_VERSION,
     )

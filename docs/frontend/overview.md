@@ -8,6 +8,16 @@ The React/Vite frontend connects an injected wallet, calls the FastAPI risk endp
 
 The main screens are Dashboard, Apply for Loan, My Loans, Marketplace, My Portfolio, Loan Details, AI Insights, Compliance, and Help & Disputes. Wallet connection, activity, contract inspection, transaction status, and unavailable auto-invest information appear in dialogs or drawers. The interface is responsive and uses seeded local test data for the documented demo.
 
+The implemented experience also includes:
+
+- Account and chain-change handling, including a block on unsupported networks.
+- Tier 1 and Tier 2 principal validation and an exact on-chain native-token quote before signing.
+- Advisory API loading, response, validation, and connection-error states.
+- Marketplace and portfolio pagination in batches of 30 with loan-ID lookup.
+- On-demand lifecycle-event reads bounded to 2,000 blocks and at least two confirmations.
+- Vitest/Testing Library unit checks and Playwright checks with a test-only injected wallet.
+- A complete disposable Hardhat demo, including seeding and account-role walkthrough guidance.
+
 ## Important limitations
 
 - Risk scores and seed records are synthetic and are not validated lending decisions. Application history is self-reported and unverified.

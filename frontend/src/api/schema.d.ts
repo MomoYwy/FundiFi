@@ -38,10 +38,62 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/create-attestation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Attestation */
+        post: operations["create_attestation_create_attestation_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AttestationRequest */
+        AttestationRequest: {
+            /** Wallet Address */
+            wallet_address: string;
+            /** Escrow Address */
+            escrow_address: string;
+            /** Chain Id */
+            chain_id: number;
+            /** Loan Id */
+            loan_id: number;
+            /** Requested Amount */
+            requested_amount: number;
+            /** Risk Score */
+            risk_score: number;
+            /** Approved */
+            approved: boolean;
+            /**
+             * Risk Category
+             * @enum {string}
+             */
+            risk_category: "LOW" | "MEDIUM" | "HIGH";
+        };
+        /** AttestationResponse */
+        AttestationResponse: {
+            /** Payload */
+            payload: {
+                [key: string]: unknown;
+            };
+            /** Commitment */
+            commitment: string;
+            /** Signature */
+            signature: string;
+            /** Policy Version */
+            policy_version: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -79,6 +131,10 @@ export interface components {
              * @enum {string}
              */
             risk_category: "LOW" | "MEDIUM" | "HIGH";
+            /** Policy Version */
+            policy_version: string;
+            /** Rejection Reasons */
+            rejection_reasons: string[];
         };
         /** ValidationError */
         ValidationError: {
@@ -142,6 +198,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RiskResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_attestation_create_attestation_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttestationRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttestationResponse"];
                 };
             };
             /** @description Validation Error */

@@ -7,9 +7,21 @@ afterEach(() => vi.unstubAllGlobals())
 
 describe('risk API', () => {
   it('sends the exact request and accepts a valid response', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ risk_score: 0.24, approved: true, risk_category: 'LOW' })))
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      risk_score: 0.24,
+      approved: true,
+      risk_category: 'LOW',
+      policy_version: 'fundifi-policy-v1',
+      rejection_reasons: [],
+    })))
     vi.stubGlobal('fetch', fetchMock)
-    expect(await predictRisk(request)).toEqual({ risk_score: 0.24, approved: true, risk_category: 'LOW' })
+    expect(await predictRisk(request)).toEqual({
+      risk_score: 0.24,
+      approved: true,
+      risk_category: 'LOW',
+      policy_version: 'fundifi-policy-v1',
+      rejection_reasons: [],
+    })
     expect(fetchMock).toHaveBeenCalledWith('http://localhost:8000/predict-risk', expect.objectContaining({ method: 'POST', body: JSON.stringify(request) }))
   })
 

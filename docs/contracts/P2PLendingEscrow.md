@@ -15,6 +15,7 @@ Escrows a single lender's ETH principal for a borrower until the loan is repaid 
 | `DEFAULT_MANAGER_ROLE` | deployer                 | Call `markDefaulted`        |
 | `RISK_ORACLE_ROLE`     | deployer                 | Call `submitRiskAssessment` |
 | `PAUSER_ROLE`          | deployer                 | Call `pause` / `unpause`    |
+| `EXCHANGE_RATE_MANAGER_ROLE` | deployer | Call `updateExchangeRate` |
 
 In production these roles should be transferred from the deployer to dedicated operational addresses (e.g., a multisig for `DEFAULT_MANAGER_ROLE`, the off-chain risk-scoring service's signer for `RISK_ORACLE_ROLE`).
 
@@ -45,6 +46,8 @@ An earlier version of this contract let the borrower pass their own `riskScore` 
 
 This keeps the score's integrity tied to the trusted off-chain service (the `/predict-risk` API) instead of the borrower, consistent with `AGENTS.md`'s requirement to apply defined business rules rather than trusting a self-reported number.
 
+The repository's current implementation stops at this local oracle boundary: the contract has no on-chain business-rule check linking the supplied score to API approval, and the supplied local attestation helper is a manual demonstration, not a trusted oracle or approval service.
+
 ## Tier Caps
 
 | Tier   | RM range             | Enforced via             |
@@ -52,7 +55,7 @@ This keeps the score's integrity tied to the trusted off-chain service (the `/pr
 | Tier 1 | RM 500 – RM 3,000    | `withinTierCap` modifier |
 | Tier 2 | RM 3,001 – RM 15,000 | `withinTierCap` modifier |
 
-The RM-equivalent of a principal is computed as `principal * rmPerEth / 1 ether`, where `rmPerEth` is an immutable value set at deployment (there is no live price oracle in this prototype — see [Known Limitations](#known-limitations)).
+The RM-equivalent of a principal is computed as `principal * rmPerEth / 1 ether`. `rmPerEth` is initialized at deployment and may be refreshed by `EXCHANGE_RATE_MANAGER_ROLE`; stale rates expire after one day. It is not a live trusted external price feed (see [Known Limitations](#known-limitations)).
 
 The two tier-specific modifiers from the initial implementation were merged into a single `withinTierCap(principal, tier)` modifier backed by a `_tierBounds(tier)` helper, removing duplicate bytecode and making it a single place to add a future tier.
 
@@ -109,7 +112,7 @@ Per `AGENTS.md`'s data-architecture guidance, these events (not off-chain state)
 
 These are explicit prototype boundaries, not oversights:
 
-- `rmPerEth` is a fixed value supplied at deployment, not a live price feed. A production deployment needs a trusted price oracle (e.g., Chainlink) or a documented manual-update process.
+- `rmPerEth` remains the prototype ETH-to-RM exchange mechanism, but it is now mutable through `EXCHANGE_RATE_MANAGER_ROLE`. Rates expire after one day, and stale or future-dated rates block loan requests. This is an update control, not a live trusted external price feed.
 - Funding is single-lender/all-or-nothing per loan; there is no fractional/pooled funding across multiple lenders.
 - `markDefaulted` only changes state; it does not implement collateral seizure or partial-recovery logic, since this prototype has no collateral mechanism.
 - The contract does not itself verify that `riskHash` matches any specific off-chain payload — that verification must happen off-chain or in a future upgrade that checks a signature over the hash.

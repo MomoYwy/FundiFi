@@ -100,6 +100,8 @@ def test_rejection_threshold_is_point_fifty():
 
     assert response.status_code == 200
     assert response.json()["approved"] is False
+    assert "RISK_SCORE_AT_OR_ABOVE_REJECTION_THRESHOLD" in response.json()["rejection_reasons"]
+    assert response.json()["policy_version"] == "fundifi-policy-v1"
 
 
 def test_score_below_rejection_threshold_is_approved():
@@ -152,3 +154,24 @@ def test_health_reports_model_status():
 
     assert response.status_code == 200
     assert response.json() == {"status": "ok", "models_loaded": False}
+
+
+def test_policy_attestation_rejects_mismatched_score_and_category():
+    client = TestClient(app)
+    response = client.post("/create-attestation", json={
+        "wallet_address": "0x" + "a" * 40,
+        "escrow_address": "0x" + "b" * 40,
+        "chain_id": 31337,
+        "loan_id": 10,
+        "requested_amount": 1000,
+        "risk_score": 0.8,
+        "approved": True,
+        "risk_category": "LOW",
+    })
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["payload"]["approved"] is False
+    assert body["commitment"].startswith("0x")
+    assert len(body["commitment"]) == 66
+    assert body["signature"]

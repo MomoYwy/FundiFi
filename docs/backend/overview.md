@@ -67,7 +67,8 @@ Logic:
 1. XGBoost `predict_proba` gives the default probability as `risk_score`.
 2. K-Means flags bust-out behaviour if the request falls in a suspicious cluster or is farther than the distance threshold from every centroid. A flag raises the score to at least 0.9.
 3. Category: `LOW` below 0.33, `MEDIUM` below 0.66, otherwise `HIGH`.
-4. `approved` is true only if the category is not `HIGH` and no bust-out flag was raised.
+4. The backend policy applies tier and risk thresholds: the amount must be in Tier 1 or Tier 2, the final score must be below `0.50`, and no bust-out flag may be raised.
+5. `approved` is the final policy decision. `policy_version` identifies the policy and `rejection_reasons` explains why a request was rejected.
 
 Errors: 503 if models are not loaded (run training first), 500 on inference failure. The wallet address is validated but not used as a model feature and is not logged.
 
@@ -77,11 +78,27 @@ Returns `{"status": "ok", "models_loaded": bool}`.
 
 CORS allows `http://localhost:3000` and `http://localhost:5173`.
 
+### `POST /create-attestation`
+
+Creates a policy-bound local attestation payload for the oracle helper. It validates the
+wallet and contract addresses, chain, loan ID, amount, score, category and submitted
+approval flag. It returns:
+
+- a canonical payload,
+- a SHA-256-derived 32-byte commitment,
+- an HMAC-SHA256 signature,
+- the policy version.
+
+The endpoint is for the local prototype. Set `FUNDIFI_ORACLE_SECRET` to a private value
+for any shared environment and keep it consistent with the oracle helper. The response
+is not a trusted production attestation or a substitute for signatures, key management,
+identity verification or approval governance.
+
 ## Constraints from project rules
 
 From `AGENTS.md` and `.github/copilot-instructions.md`:
 
-- Score range 0.0–1.0 with a response time target under 2 seconds (not yet benchmarked).
+- Score range 0.0–1.0 with a response time target under 2 seconds. `backend.test_api` performs five in-process ASGI calls and asserts each stays below two seconds, but this is not a network, concurrency, cold-start, or p95 benchmark.
 - No MyKad or other PII is accepted or stored; identity is the wallet address.
 - A score alone does not approve a loan; the tier-cap and bust-out rules also apply.
 - The API starts without models and returns 503 instead of fabricating scores.

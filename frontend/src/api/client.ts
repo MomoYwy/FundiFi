@@ -54,8 +54,17 @@ export async function predictRisk(input: RiskRequest): Promise<RiskResponse> {
   if (!isRecord(data) || typeof data.risk_score !== 'number' ||
       !Number.isFinite(data.risk_score) || data.risk_score < 0 || data.risk_score > 1 ||
       typeof data.approved !== 'boolean' ||
-      (data.risk_category !== 'LOW' && data.risk_category !== 'MEDIUM' && data.risk_category !== 'HIGH')) {
+      (data.risk_category !== 'LOW' && data.risk_category !== 'MEDIUM' && data.risk_category !== 'HIGH') ||
+      typeof data.policy_version !== 'string' ||
+      !Array.isArray(data.rejection_reasons) ||
+      data.rejection_reasons.some(reason => typeof reason !== 'string')) {
     throw new ApiError('The API returned an invalid risk response.')
   }
-  return { risk_score: data.risk_score, approved: data.approved, risk_category: data.risk_category }
+  return {
+    risk_score: data.risk_score,
+    approved: data.approved,
+    risk_category: data.risk_category,
+    policy_version: data.policy_version,
+    rejection_reasons: data.rejection_reasons as string[],
+  }
 }

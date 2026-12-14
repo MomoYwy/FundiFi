@@ -44,8 +44,17 @@ function contract(signer: JsonRpcSigner) {
 
 export async function quotePrincipal(signer: JsonRpcSigner, amount: string, tier: LoanTier): Promise<bigint> {
   const rm = parseUnits(amount, 18)
-  const rate: bigint = await contract(signer).rmPerEth()
+  const escrow = contract(signer)
+  const [rate, updatedAt, block] = await Promise.all([
+    escrow.rmPerEth(),
+    escrow.exchangeRateUpdatedAt(),
+    signer.provider.getBlock('latest'),
+  ])
   if (rate <= 0n) throw new Error('Invalid contract exchange rate.')
+  if (updatedAt === 0n || block === null || BigInt(updatedAt) > BigInt(block.timestamp) ||
+      BigInt(block.timestamp) - BigInt(updatedAt) > 86400n) {
+    throw new Error('The contract exchange rate is stale. Request a fresh RM-per-native-asset update.')
+  }
   const principal = (rm * SCALE + rate - 1n) / rate
   const actualRm = principal * rate / SCALE
   const min = BigInt(tier === 'tier1' ? 500 : 3001) * SCALE

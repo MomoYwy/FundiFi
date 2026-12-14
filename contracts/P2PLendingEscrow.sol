@@ -22,6 +22,7 @@ contract P2PLendingEscrow is AccessControl, Pausable, ReentrancyGuard {
     uint256 private constant MAX_INTEREST_RATE_BPS = 5_000; // 50% APR sanity cap
     uint256 private constant MIN_DURATION = 1 days;
     uint256 private constant MAX_DURATION = 3_650 days;
+    uint256 public constant MAX_EXCHANGE_RATE_AGE = 1 days;
 
     /// @dev Sentinel held in `riskScore` until the oracle submits a real assessment.
     uint64 private constant PENDING_RISK_SCORE = type(uint64).max;
@@ -29,6 +30,7 @@ contract P2PLendingEscrow is AccessControl, Pausable, ReentrancyGuard {
     bytes32 public constant DEFAULT_MANAGER_ROLE = keccak256("DEFAULT_MANAGER_ROLE");
     bytes32 public constant RISK_ORACLE_ROLE = keccak256("RISK_ORACLE_ROLE");
     bytes32 public constant PAUSER_ROLE = keccak256("PAUSER_ROLE");
+    bytes32 public constant EXCHANGE_RATE_MANAGER_ROLE = keccak256("EXCHANGE_RATE_MANAGER_ROLE");
 
     enum LoanTier {
         Tier1,
@@ -57,6 +59,7 @@ contract P2PLendingEscrow is AccessControl, Pausable, ReentrancyGuard {
     }
 
     error InvalidExchangeRate();
+    error StaleExchangeRate();
     error InvalidLoanAmount(uint256 amount);
     error InvalidInterestRate(uint256 interestRate);
     error InvalidDuration(uint256 duration);
@@ -72,7 +75,8 @@ contract P2PLendingEscrow is AccessControl, Pausable, ReentrancyGuard {
     error LoanNotPastDue(uint256 loanId);
     error TransferFailed(address recipient, uint256 amount);
 
-    uint256 public immutable rmPerEth;
+    uint256 public rmPerEth;
+    uint256 public exchangeRateUpdatedAt;
     uint256 public loanCount;
     mapping(uint256 => Loan) public loans;
 
@@ -81,14 +85,17 @@ contract P2PLendingEscrow is AccessControl, Pausable, ReentrancyGuard {
     event LoanFunded(uint256 indexed loanId, address indexed lender, uint256 principal);
     event LoanRepaid(uint256 indexed loanId, address indexed borrower, uint256 amount);
     event LoanDefaulted(uint256 indexed loanId);
+    event ExchangeRateUpdated(uint256 rmPerEth, uint256 updatedAt);
 
     constructor(uint256 rmPerEth_) {
         if (rmPerEth_ == 0) revert InvalidExchangeRate();
         rmPerEth = rmPerEth_;
+        exchangeRateUpdatedAt = block.timestamp;
         _grantRole(DEFAULT_ADMIN_ROLE, msg.sender);
         _grantRole(DEFAULT_MANAGER_ROLE, msg.sender);
         _grantRole(RISK_ORACLE_ROLE, msg.sender);
         _grantRole(PAUSER_ROLE, msg.sender);
+        _grantRole(EXCHANGE_RATE_MANAGER_ROLE, msg.sender);
     }
 
     /// @dev Reverts unless `principal`'s RM-equivalent value falls within the bounds for `tier`.
@@ -194,6 +201,14 @@ contract P2PLendingEscrow is AccessControl, Pausable, ReentrancyGuard {
         emit LoanDefaulted(loanId);
     }
 
+    /// @notice Updates the off-chain RM-per-native-asset exchange rate. This is a prototype update mechanism, not a live feed.
+    function updateExchangeRate(uint256 rmPerEth_) external onlyRole(EXCHANGE_RATE_MANAGER_ROLE) {
+        if (rmPerEth_ == 0) revert InvalidExchangeRate();
+        rmPerEth = rmPerEth_;
+        exchangeRateUpdatedAt = block.timestamp;
+        emit ExchangeRateUpdated(rmPerEth_, block.timestamp);
+    }
+
     /// @notice Pauses loan requests, funding, and repayments in an emergency.
     function pause() external onlyRole(PAUSER_ROLE) {
         _pause();
@@ -215,6 +230,10 @@ contract P2PLendingEscrow is AccessControl, Pausable, ReentrancyGuard {
     }
 
     function _rmEquivalent(uint256 principal) private view returns (uint256) {
+        if (exchangeRateUpdatedAt == 0 || exchangeRateUpdatedAt > block.timestamp ||
+            block.timestamp - exchangeRateUpdatedAt > MAX_EXCHANGE_RATE_AGE) {
+            revert StaleExchangeRate();
+        }
         return Math.mulDiv(principal, rmPerEth, 1 ether);
     }
 

@@ -63,6 +63,8 @@ class RiskApiTests(unittest.IsolatedAsyncioTestCase):
             self.assertLessEqual(result["risk_score"], 1)
             self.assertIn(result["risk_category"], ("LOW", "MEDIUM", "HIGH"))
             self.assertIsInstance(result["approved"], bool)
+            self.assertEqual(result["policy_version"], "fundifi-policy-v1")
+            self.assertIsInstance(result["rejection_reasons"], list)
         print(f"\nIn-process ASGI inference: {len(samples)} calls; max {max(samples) * 1000:.1f} ms (not a load benchmark)")
         self.assertLess(max(samples), 2.0)
 

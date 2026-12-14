@@ -91,7 +91,7 @@ These are disposable local test transactions, not a production oracle or a trust
    node scripts\attest-local-risk.js REPLACE_WITH_ESCROW_ADDRESS REPLACE_WITH_LOAN_ID REPLACE_WITH_SCORE
    ```
 
-   The helper only connects to `127.0.0.1:18545` and verifies an unforked Hardhat chain 31337 with default local accounts. It uses account 0 only if it holds the oracle role, and refuses non-pending loans. The random-salted demo commitment includes only the chain, contract, loan ID and supplied score, not applicant history. It is not a verifiable commitment to the API payload; the salt is not retained. The caller supplies the score manually, so this is not a decentralized or production oracle and does not prove authenticity or approval.
+   The helper only connects to `127.0.0.1:18545` and verifies an unforked Hardhat chain 31337 with default local accounts. It uses account 0 only if it holds the oracle role and refuses non-pending loans. Before submitting, it calls `POST /create-attestation`, which applies `fundifi-policy-v1` and signs a canonical attestation payload with a local HMAC secret. The returned commitment is stored on-chain as `riskHash`; set `FUNDIFI_ORACLE_SECRET` explicitly in shared environments. The caller still supplies the score manually, so this is not a decentralized or production oracle and does not prove authenticity or approval.
 
 7. Refresh the loan, switch to the lender test account and fund the full principal. Switch back to the borrower account and repay the full displayed amount. The wallet must hold enough local test currency for the transaction and gas. Inspect transaction statuses and optionally load the bounded lifecycle events. Stop the local terminals when finished.
 

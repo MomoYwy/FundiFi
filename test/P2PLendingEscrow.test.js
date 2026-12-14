@@ -126,6 +126,22 @@ describe("P2PLendingEscrow", function () {
     await escrow.connect(owner).submitRiskAssessment(2, 0, riskHash);
   });
 
+  it("allows the exchange-rate manager to refresh RM pricing and rejects stale pricing", async function () {
+    await expect(escrow.connect(lender).updateExchangeRate(11_000n * 10n ** 18n))
+      .to.be.revertedWithCustomError(escrow, "AccessControlUnauthorizedAccount");
+
+    await expect(escrow.connect(owner).updateExchangeRate(0))
+      .to.be.revertedWithCustomError(escrow, "InvalidExchangeRate");
+    await expect(escrow.connect(owner).updateExchangeRate(11_000n * 10n ** 18n))
+      .to.emit(escrow, "ExchangeRateUpdated");
+    expect(await escrow.rmPerEth()).to.equal(11_000n * 10n ** 18n);
+
+    await ethers.provider.send("evm_increaseTime", [86401]);
+    await ethers.provider.send("evm_mine");
+    await expect(escrow.connect(borrower).requestLoan(principal, annualInterestRate, duration, 0))
+      .to.be.revertedWithCustomError(escrow, "StaleExchangeRate");
+  });
+
   it("enforces roles, borrower restrictions and exact amounts", async function () {
     await escrow.connect(borrower).requestLoan(principal, annualInterestRate, duration, 0);
     await expect(escrow.connect(lender).submitRiskAssessment(1, riskScore, riskHash))

@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { Contract, JsonRpcProvider, getAddress, isAddress, keccak256, parseEther, randomBytes, toUtf8Bytes } from 'ethers'
+import { Contract, JsonRpcProvider, formatEther, getAddress, isAddress, parseEther } from 'ethers'
 import { assertLocalHardhat } from './seed-local-demo.js'
 
 const RPC_URL = 'http://127.0.0.1:18545'
@@ -27,10 +27,32 @@ export async function attest(provider, args) {
   if (id > await escrow.loanCount()) throw new Error('Loan ID does not exist.')
   const loan = await escrow.loans(id)
   if (loan.state !== 0n || loan.riskScore !== PENDING_RISK) throw new Error('Loan must be requested and awaiting an oracle assessment.')
-  const salt = Buffer.from(randomBytes(32)).toString('hex')
-  const commitment = keccak256(toUtf8Bytes(JSON.stringify({
-    kind: 'local-demo-only', chainId: 31337, escrow: address, loanId: id.toString(), score: score.toString(), salt,
-  })))
+  const rmPerEth = await escrow.rmPerEth()
+  const rmAmount = Number(formatEther(loan.principal * rmPerEth / 10n ** 18n))
+  let attestation
+  try {
+    const response = await fetch('http://localhost:8000/create-attestation', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        wallet_address: loan.borrower,
+        escrow_address: address,
+        chain_id: 31337,
+        loan_id: Number(id),
+        requested_amount: rmAmount,
+        risk_score: Number(formatEther(score)),
+        approved: Number(formatEther(score)) < 0.5,
+        risk_category: Number(formatEther(score)) < 0.33 ? 'LOW' : Number(formatEther(score)) < 0.66 ? 'MEDIUM' : 'HIGH',
+      }),
+      signal: AbortSignal.timeout(2000),
+    })
+    if (!response.ok) throw new Error(`Attestation API returned ${response.status}.`)
+    attestation = await response.json()
+  } catch (error) {
+    throw new Error(`Could not create policy attestation: ${error.message}`)
+  }
+  if (!attestation.payload.approved) throw new Error(`Loan policy rejected the score: ${attestation.payload.risk_category}.`)
+  const commitment = attestation.commitment
   const tx = await escrow.submitRiskAssessment(id, score, commitment)
   const receipt = await tx.wait()
   if (!receipt || receipt.status !== 1) throw new Error(`Attestation transaction failed: ${tx.hash}`)

@@ -86,7 +86,7 @@ it('respects contract tier boundaries including the gap', () => {
 })
 
 it('assesses using the connected account and requests the quoted principal only after explicit confirmation', async () => {
-  mocks.predict.mockResolvedValue({ risk_score: 0.48, approved: true, risk_category: 'MEDIUM' })
+  mocks.predict.mockResolvedValue({ risk_score: 0.48, approved: true, risk_category: 'MEDIUM', policy_version: 'fundifi-policy-v1', rejection_reasons: [] })
   render(<App />)
   fillForm()
   fireEvent.click(screen.getByRole('button', { name: /get risk assessment/i }))
@@ -100,7 +100,7 @@ it('assesses using the connected account and requests the quoted principal only 
 })
 
 it('does not request a loan for an ineligible model response or API failure', async () => {
-  mocks.predict.mockResolvedValueOnce({ risk_score: 0.9, approved: false, risk_category: 'HIGH' }).mockRejectedValueOnce(new Error('Unavailable'))
+  mocks.predict.mockResolvedValueOnce({ risk_score: 0.9, approved: false, risk_category: 'HIGH', policy_version: 'fundifi-policy-v1', rejection_reasons: ['RISK_SCORE_AT_OR_ABOVE_REJECTION_THRESHOLD'] }).mockRejectedValueOnce(new Error('Unavailable'))
   render(<App />)
   fillForm()
   fireEvent.click(screen.getByRole('button', { name: /get risk assessment/i }))
@@ -112,20 +112,20 @@ it('does not request a loan for an ineligible model response or API failure', as
 })
 
 it('announces progress while the risk assessment is pending', async () => {
-  let resolve!: (value: { risk_score: number; approved: boolean; risk_category: string }) => void
+  let resolve!: (value: { risk_score: number; approved: boolean; risk_category: 'LOW' | 'MEDIUM' | 'HIGH'; policy_version: string; rejection_reasons: string[] }) => void
   mocks.predict.mockReturnValue(new Promise(r => { resolve = r }))
   render(<App />)
   fillForm()
   fireEvent.click(screen.getByRole('button', { name: /get risk assessment/i }))
   await screen.findByText('Checking the contract quote and requesting an advisory assessment.')
   expect(screen.getByRole('status').textContent).toContain('Assessing risk')
-  resolve({ risk_score: 0.1, approved: true, risk_category: 'LOW' })
+  resolve({ risk_score: 0.1, approved: true, risk_category: 'LOW', policy_version: 'fundifi-policy-v1', rejection_reasons: [] })
   await screen.findByText('0.1000')
   expect(screen.queryByText('Checking the contract quote and requesting an advisory assessment.')).toBeNull()
 })
 
 it('invalidates an assessment when the account changes', async () => {
-  mocks.predict.mockResolvedValue({ risk_score: 0.1, approved: true, risk_category: 'LOW' })
+  mocks.predict.mockResolvedValue({ risk_score: 0.1, approved: true, risk_category: 'LOW', policy_version: 'fundifi-policy-v1', rejection_reasons: [] })
   const { rerender } = render(<App />)
   fillForm()
   fireEvent.click(screen.getByRole('button', { name: /get risk assessment/i }))
@@ -136,7 +136,7 @@ it('invalidates an assessment when the account changes', async () => {
 })
 
 it('does not send a request if the quoted principal changes', async () => {
-  mocks.predict.mockResolvedValue({ risk_score: 0.1, approved: true, risk_category: 'LOW' })
+  mocks.predict.mockResolvedValue({ risk_score: 0.1, approved: true, risk_category: 'LOW', policy_version: 'fundifi-policy-v1', rejection_reasons: [] })
   mocks.quote.mockResolvedValueOnce(100000000000000000n).mockResolvedValueOnce(200000000000000000n)
   render(<App />)
   fillForm()

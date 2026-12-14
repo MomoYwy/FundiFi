@@ -39,3 +39,9 @@ From the repository root, using the existing Python environment and model artifa
 ```
 
 The tests exercise the real models with an in-process ASGI request, invalid inputs, unavailable models and inference errors. They time five requests after startup and require each to be under two seconds. This is a local sample, not a network, concurrency, cold-start, p95, or deployment latency guarantee.
+
+## Frontend and browser tests
+
+The frontend Vitest suite covers component behavior, wallet context, API response handling, escrow reads, and transaction helpers. The optional integration test can use a local RPC node and deploy a fresh contract.
+
+The Playwright suite uses an injected test wallet and an unforked local Hardhat node. It verifies seeded states, unsupported-network handling, disabled unavailable features, loan assessment/request, manual oracle attestation, full funding, full repayment, and bounded activity/inspector reads. It does not use or validate real MetaMask permissions or public-network deployments.
