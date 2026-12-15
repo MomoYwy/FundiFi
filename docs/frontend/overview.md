@@ -21,7 +21,7 @@ The implemented experience also includes:
 ## Important limitations
 
 - Risk scores and seed records are synthetic and are not validated lending decisions. Application history is self-reported and unverified.
-- The API does not attest a result. A separate `RISK_ORACLE_ROLE` holder must attest a requested loan before funding; no trusted production oracle or approval policy is implemented.
+- The risk endpoint does not attest its result. The separate local attestation endpoint accepts a caller-supplied score rather than verifying an assessment. A `RISK_ORACLE_ROLE` holder must submit a score before funding; no trusted production oracle or approval policy is implemented.
 - Loan lists filter only the latest 30 requests. Older records can be fetched by loan ID. Activity reads are bounded and on demand, not a complete index or alert feed.
 - AI analytics, compliance controls, support submissions, yield claims, and auto-invest are unavailable. Their screens label this explicitly and do not simulate outcomes.
 - The prototype has no production deployment, real identity verification, regulatory-compliance evidence, or production-ready wallet/oracle operations.

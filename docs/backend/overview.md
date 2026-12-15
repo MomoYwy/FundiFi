@@ -38,6 +38,10 @@ Features (in this order): `requested_amount` (RM), `borrow_frequency` (loans in 
 5. Artifacts are saved with `joblib` to `backend/models/`.
 
 The data is synthetic, so printed metrics describe the generator, not real-world credit risk.
+The checked-in K-Means artifact was saved with scikit-learn 1.9.1. Loading it with
+a different version can emit `InconsistentVersionWarning` and may produce invalid
+results; use a compatible environment or regenerate and evaluate the synthetic
+artifacts with the intended environment before relying on them.
 
 ## API (`main.py`)
 
@@ -59,7 +63,7 @@ Validation: wallet must match `^0x[a-fA-F0-9]{40}$`; amount must be RM 500–15,
 Response:
 
 ```json
-{ "risk_score": 0.0013, "approved": true, "risk_category": "LOW" }
+{ "risk_score": 0.0013, "approved": true, "risk_category": "LOW", "policy_version": "fundifi-policy-v1", "rejection_reasons": [] }
 ```
 
 Logic:
@@ -67,8 +71,13 @@ Logic:
 1. XGBoost `predict_proba` gives the default probability as `risk_score`.
 2. K-Means flags bust-out behaviour if the request falls in a suspicious cluster or is farther than the distance threshold from every centroid. A flag raises the score to at least 0.9.
 3. Category: `LOW` below 0.33, `MEDIUM` below 0.66, otherwise `HIGH`.
-4. The backend policy applies tier and risk thresholds: the amount must be in Tier 1 or Tier 2, the final score must be below `0.50`, and no bust-out flag may be raised.
+4. The backend validates the overall RM 500–15,000 amount range, requires the final score to be below `0.50`, and rejects a bust-out flag. The API has no tier field and does not enforce the gap between Tier 1 and Tier 2; the frontend and contract enforce their selected tier bounds.
 5. `approved` is the final policy decision. `policy_version` identifies the policy and `rejection_reasons` explains why a request was rejected.
+
+The decision and category use the unrounded score; the response rounds it to four
+decimal places. Consequently a displayed boundary value can appear inconsistent
+with the decision or category, and the rounded score supplied to the local helper
+can be rejected even when the risk response says it is eligible.
 
 Errors: 503 if models are not loaded (run training first), 500 on inference failure. The wallet address is validated but not used as a model feature and is not logged.
 
@@ -80,27 +89,31 @@ CORS allows `http://localhost:3000` and `http://localhost:5173`.
 
 ### `POST /create-attestation`
 
-Creates a policy-bound local attestation payload for the oracle helper. It validates the
-wallet and contract addresses, chain, loan ID, amount, score, category and submitted
-approval flag. It returns:
+Creates a local demonstration payload for the oracle helper. It validates the shape
+and range of the supplied fields and checks the supplied score, category and approval
+flag for consistency. The caller supplies the score: the endpoint does not rerun
+inference, verify a prior `/predict-risk` response or check the anomaly flag. It returns:
 
 - a canonical payload,
-- a SHA-256-derived 32-byte commitment,
+- a 32-byte SHA3-256 hash of the canonical JSON payload (not Ethereum Keccak-256),
 - an HMAC-SHA256 signature,
 - the policy version.
 
-The endpoint is for the local prototype. Set `FUNDIFI_ORACLE_SECRET` to a private value
-for any shared environment and keep it consistent with the oracle helper. The response
-is not a trusted production attestation or a substitute for signatures, key management,
-identity verification or approval governance.
+The endpoint is for a disposable local prototype only. The default HMAC secret is
+public, the helper does not verify the HMAC, and neither the helper nor the contract
+authenticates the score against an assessment. The deterministic hash is unsalted and
+should not be relied on to conceal guessable payload fields. Do not expose this
+endpoint in a shared or production environment or use it for real approvals.
 
 ## Constraints from project rules
 
 From `AGENTS.md` and `.github/copilot-instructions.md`:
 
 - Score range 0.0–1.0 with a response time target under 2 seconds. `backend.test_api` performs five in-process ASGI calls and asserts each stays below two seconds, but this is not a network, concurrency, cold-start, or p95 benchmark.
-- No MyKad or other PII is accepted or stored; identity is the wallet address.
-- A score alone does not approve a loan; the tier-cap and bust-out rules also apply.
+- No MyKad data is requested or stored by these endpoints. A wallet address is
+  accepted and should not be assumed to be anonymous.
+- The risk endpoint applies its amount and anomaly rules in addition to the score;
+  neither this advisory decision nor the local attestation is enforced by the contract.
 - The API starts without models and returns 503 instead of fabricating scores.
 
 ## How this connects to the smart contract
