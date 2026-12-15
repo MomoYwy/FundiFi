@@ -31,7 +31,7 @@ stateDiagram-v2
 ```
 
 - `requestLoan` — borrower opens a loan request within a tier's RM-equivalent cap. `riskScore` starts as a pending sentinel; it is **not** supplied by the borrower.
-- `submitRiskAssessment` — only `RISK_ORACLE_ROLE` can attach the off-chain AI risk score and a `riskHash` commitment before the loan can be funded.
+- `submitRiskAssessment` — only `RISK_ORACLE_ROLE` can attach a score and a `riskHash` before the loan can be funded; the contract does not verify their source.
 - `fundLoan` — any account except the borrower sends exactly `principal` in ETH; funds are forwarded to the borrower immediately and the loan becomes `Active`.
 - `repayLoan` — the borrower repays `principal + interest` in one transaction; funds are forwarded to the lender and the loan becomes `Repaid`.
 - `markDefaulted` — `DEFAULT_MANAGER_ROLE` can mark a loan `Defaulted` once `startTime + duration` has passed without repayment.
@@ -41,10 +41,10 @@ stateDiagram-v2
 An earlier version of this contract let the borrower pass their own `riskScore` into `requestLoan()`, which meant anyone could self-report the lowest possible risk. That defeats the purpose of AI-driven risk scoring. The current design:
 
 - Stores `riskScore` as a pending sentinel (`type(uint64).max`) until an account holding `RISK_ORACLE_ROLE` calls `submitRiskAssessment`.
-- Stores a `riskHash` (`bytes32`) alongside the score — a cryptographic commitment to the off-chain risk payload, so the exact off-chain assessment can be audited later without putting PII or raw data on-chain.
+- Stores a `riskHash` (`bytes32`) alongside the score. The contract does not verify the hash or retain the payload, so auditing requires a separately retained payload and independent verification.
 - `fundLoan` reverts with `RiskAssessmentPending` if funding is attempted before an assessment is submitted.
 
-This keeps the score's integrity tied to the trusted off-chain service (the `/predict-risk` API) instead of the borrower, consistent with `AGENTS.md`'s requirement to apply defined business rules rather than trusting a self-reported number.
+Role restrictions limit who can submit the score, but do not establish that it came from `/predict-risk` or satisfy an approval policy.
 
 The repository's current implementation stops at this local oracle boundary: the contract has no on-chain business-rule check linking the supplied score to API approval, and the supplied local attestation helper is a manual demonstration, not a trusted oracle or approval service.
 
@@ -101,12 +101,13 @@ Fewer storage slots per loan means fewer `SSTORE` operations when a loan is crea
 | `LoanFunded(loanId, lender, principal)`            | A lender funds a loan                                       |
 | `LoanRepaid(loanId, borrower, amount)`             | The borrower repays in full                                 |
 | `LoanDefaulted(loanId)`                            | A manager marks a loan defaulted after its duration elapses |
+| `ExchangeRateUpdated(rmPerEth, updatedAt)`         | An exchange-rate manager updates the rate                   |
 
 Per `AGENTS.md`'s data-architecture guidance, these events (not off-chain state) are the source of truth for auditing loan activity.
 
 ## Errors
 
-`InvalidExchangeRate`, `InvalidLoanAmount`, `InvalidInterestRate`, `InvalidDuration`, `InvalidRiskScore`, `InvalidLoanId`, `InvalidLoanState`, `BorrowerCannotFundOwnLoan`, `BorrowerOnly`, `RiskAssessmentPending`, `RiskAssessmentAlreadySubmitted`, `IncorrectFundingAmount`, `IncorrectRepaymentAmount`, `LoanNotPastDue`, `TransferFailed` — each carries the relevant loan ID and/or values for debugging and monitoring.
+`InvalidExchangeRate`, `StaleExchangeRate`, `InvalidLoanAmount`, `InvalidInterestRate`, `InvalidDuration`, `InvalidRiskScore`, `InvalidLoanId`, `InvalidLoanState`, `BorrowerCannotFundOwnLoan`, `BorrowerOnly`, `RiskAssessmentPending`, `RiskAssessmentAlreadySubmitted`, `IncorrectFundingAmount`, `IncorrectRepaymentAmount`, `LoanNotPastDue`, `TransferFailed` — some carry relevant loan IDs or values for debugging and monitoring.
 
 ## Known Limitations
 

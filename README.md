@@ -37,14 +37,15 @@ The API uses synthetic models and seeded scores are illustrative, not loan appro
    node scripts\attest-local-risk.js REPLACE_WITH_ESCROW_ADDRESS REPLACE_WITH_LOAN_ID REPLACE_WITH_SCORE
    ```
 
-   The helper reads the on-chain principal and wallet, requests a policy-bound local
-   attestation from FastAPI, and refuses scores the policy does not approve.
+   The helper reads the on-chain principal and wallet and requests a local
+   attestation from FastAPI. It checks the supplied score against the threshold,
+   but does not verify that it came from the risk assessment.
 
 4. Refresh the loan, capture the attested score, switch to account 4 and fund the full amount. Capture the active loan, switch back to account 1, repay the full displayed amount, and capture the repaid state and **Load recent events**. Wait for confirmations if the most recent event is not yet shown.
 5. To document the anomaly demonstration, enter tier 2, RM 15,000, frequency 20, and repayment velocity 0.05, with valid rate and duration; capture the advisory result without assuming a particular result from different artifacts. The model is synthetic and its anomaly signal is not proof of fraud.
 6. Save screenshots using the browser or operating system; avoid private keys and applicant data. Press Ctrl+C in the demo terminal when finished. Local chain state is discarded. For automated simulated-wallet evidence see the [frontend guide](frontend/README.md); real MetaMask prompts require this manual walkthrough.
 
-The current prototype deliberately excludes production authentication and databases, fractional funding, installments, a decentralized oracle, validated fraud decisions and compliance claims. The contract permits funding after any valid oracle score; the helper does not implement approval policy. It is not ready for real funds.
+The current prototype deliberately excludes production authentication and databases, fractional funding, installments, a decentralized oracle, validated fraud decisions and compliance claims. The contract permits funding after any valid oracle score; the local helper's threshold check is not a trusted approval policy. It is not ready for real funds.
 
 ## Start the UI
 
