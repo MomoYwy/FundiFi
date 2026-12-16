@@ -82,6 +82,11 @@ async function waitFor(name, url, options = {}) {
 }
 
 async function main() {
+  const args = process.argv.slice(2)
+  if (args.some(arg => arg !== '--open') || args.length > 1) {
+    throw new Error('Usage: node scripts/start-local-demo.js [--open]')
+  }
+  const openBrowser = args.includes('--open')
   for (const [file, hint] of [
     [hardhat, 'Run npm ci.'],
     [vite, 'Run npm ci --prefix frontend.'],
@@ -110,7 +115,9 @@ async function main() {
   })
   const health = await (await waitFor('API', 'http://127.0.0.1:8000/health')).json()
   if (health.models_loaded !== true) throw new Error('API models are not loaded. See README.md for model setup.')
-  start('Vite', process.execPath, [vite, '--host', '127.0.0.1', '--port', '5173', '--strictPort'], {
+  const viteArgs = [vite, '--host', '127.0.0.1', '--port', '5173', '--strictPort']
+  if (openBrowser) viteArgs.push('--open', 'http://localhost:5173/')
+  start('Vite', process.execPath, viteArgs, {
     ...process.env, VITE_ESCROW_ADDRESS: address, VITE_CHAIN_ID: '31337',
     VITE_API_BASE_URL: 'http://localhost:8000', VITE_EXPLORER_URL: '',
   }, resolve(root, 'frontend'))

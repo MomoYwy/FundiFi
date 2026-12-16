@@ -13,13 +13,25 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-Then start everything with:
+Then start everything and open the UI in your browser with:
+
+```powershell
+.\scripts\start-demo.ps1
+```
+
+The script reuses the installed dependencies and works from any directory when
+invoked by its path. Keep its terminal open while using the demo. To start
+without opening a browser, run:
 
 ```powershell
 npm run demo
 ```
 
 The command compiles contracts, starts a fresh local Hardhat node, deploys and seeds a demo escrow, and starts the API and frontend. It passes the new address to Vite without changing `frontend\.env`. Open [http://localhost:5173](http://localhost:5173); keep the terminal open and press **Ctrl+C** to stop. Ports 18545, 8000 and 5173 must be free. Each run creates a disposable chain; all loans and transactions disappear when it stops.
+
+If a demo is already running, use its existing browser page instead of starting
+another copy. Do not stop an unknown process to free a port. A missing dependency
+is reported with setup guidance; the launcher does not reinstall packages.
 
 In MetaMask, add/select a local network with RPC URL `http://127.0.0.1:18545`, chain ID `31337`, and currency symbol `ETH`. Use only a separate test wallet and the public Hardhat test accounts, never real funds. The seed table identifies borrower and lender account indices; import a corresponding local test account into that test wallet to see its loans. Local accounts and keys are publicly known. After a node restart, MetaMask may retain old transaction history/nonces: in the test account's settings use **Clear activity tab data** if transactions have nonce errors. This clears local activity, not blockchain state; never use it to troubleshoot real funds without checking the network first.
 
